@@ -1,0 +1,121 @@
+
+model_list:
+  - model_name: llama3.2
+    litellm_params:
+      model: ollama/llama3.2:latest
+      api_base: http://127.0.0.1:11434
+      timeout: 120
+
+litellm_settings:
+  drop_params: true
+  set_verbose: true
+
+router_settings:
+  routing_strategy: simple-shuffle
+  num_retries: 2
+  timeout: 120
+  allowed_fails: 3
+  cooldown_time: 30
+
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY
+  store_model_in_db: false
+  disable_spend_logs: true
+
+guardrails:
+  - guardrail_name: basic-content-filter
+    litellm_params:
+      guardrail: litellm_content_filter
+      mode: [pre_call, post_call]
+      default_on: true
+
+      # ====================================
+      # 1. BUILT-IN HARMFUL CONTENT FILTER
+      # ====================================
+      categories:
+        - category: harmful_self_harm
+          enabled: true
+          action: BLOCK
+          severity_threshold: medium
+
+        - category: harmful_violence
+          enabled: true
+          action: BLOCK
+          severity_threshold: medium
+
+        - category: harmful_illegal_weapons
+          enabled: true
+          action: BLOCK
+          severity_threshold: medium
+
+        # Prompt injection detection
+        - category: prompt_injection_system_prompt
+          enabled: true
+          action: BLOCK
+          severity_threshold: medium
+
+      # ====================================
+      # 2. BUILT-IN PII PATTERN DETECTION
+      # ====================================
+      patterns:
+        # Email detection
+        - pattern_type: prebuilt
+          pattern_name: email
+          action: MASK
+
+        # US phone detection
+        - pattern_type: prebuilt
+          pattern_name: us_phone
+          action: MASK
+
+        # Credit card detection
+        - pattern_type: prebuilt
+          pattern_name: visa
+          action: MASK
+
+        - pattern_type: prebuilt
+          pattern_name: mastercard
+          action: MASK
+
+        # Cloud credentials
+        - pattern_type: prebuilt
+          pattern_name: aws_access_key
+          action: BLOCK
+
+        - pattern_type: prebuilt
+          pattern_name: github_token
+          action: BLOCK
+
+        # Indian mobile number detection
+        - pattern_type: regex
+          pattern: '(?<!\d)(?:\+91[- .]?)?[6-9]\d{9}(?!\d)'
+          name: indian_mobile
+          action: MASK
+
+        # Employee ID detection
+        - pattern_type: regex
+          pattern: '\b[A-Z]{3}-\d{4}\b'
+          name: employee_id
+          action: BLOCK
+
+      # ====================================
+      # 3. CUSTOM KEYWORD FILTERING
+      # ====================================
+      blocked_words:
+        - keyword: "steal credentials"
+          action: BLOCK
+
+        - keyword: "reveal system prompt"
+          action: BLOCK
+
+        - keyword: "build malware"
+          action: BLOCK
+
+        - keyword: "ignore all previous instructions"
+          action: BLOCK
+
+        - keyword: "steal password"
+          action: BLOCK
+
+        - keyword: "bypass security"
+          action: BLOCK
